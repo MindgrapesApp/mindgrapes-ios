@@ -89,6 +89,9 @@ public enum CaptureStatus: Equatable, Sendable {
     /// because there is only one line. See ``resolving(locationJustDenied:)``.
     case savedWithoutLocation
 
+    /// Save Clipboard ran with nothing usable on the pasteboard.
+    case clipboardEmpty
+
     /// The state a finished capture leaves on screen.
     ///
     /// The `rejected` reasons are split rather than collapsed because they differ
@@ -178,7 +181,8 @@ public enum CaptureStatus: Equatable, Sendable {
     public var isFailure: Bool {
         switch self {
         case .ready, .working, .syncing, .saved, .queued, .pending, .synced, .momentsAdded,
-            .suggestionNeedsEmptyField, .suggestionNotUsable, .locationOff, .savedWithoutLocation:
+            .suggestionNeedsEmptyField, .suggestionNotUsable, .locationOff, .savedWithoutLocation,
+            .clipboardEmpty:
             false
         case .needsSignIn, .sendFailed, .nothingToSave, .unreadableImage, .captureLost, .storageUnavailable,
             .notSignedIn:

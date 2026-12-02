@@ -140,6 +140,75 @@ struct CaptureIntentRunnerTests {
         #expect(try await fixture.makeQueue().allSnapshots().first?.state == .authRequired)
     }
 
+    @Test func aBlankStructuredCaptureIsRejectedBeforeEnqueue() async throws {
+        let fixture = try Fixture()
+        let outcome = await runner(fixture).captureNote(StructuredCapture.metPerson(name: "   "))
+        #expect(outcome == .rejected(reason: "empty"))
+        #expect(try await fixture.makeQueue().allSnapshots().isEmpty)
+    }
+
+    @Test func aStructuredCapturePersistsAndUploadsPeopleLabelsAndLocation() async throws {
+        final class RequestCapture: @unchecked Sendable {
+            private let lock = NSLock()
+            private var body: Data?
+            func store(_ data: Data?) { lock.withLock { body = data } }
+            func read() -> Data? { lock.withLock { body } }
+        }
+        let captured = RequestCapture()
+        CaptureRunnerStubURLProtocol.install { request in
+            captured.store(Self.readBody(of: request))
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil
+            )!
+            return .success((response, Data(#"{"experience_id":"exp-structured"}"#.utf8)))
+        }
+        defer { CaptureRunnerStubURLProtocol.reset() }
+
+        let fixture = try Fixture()
+        let outcome = await runner(fixture).captureNote(
+            StructuredCapture.metPerson(
+                name: "Alex",
+                relationship: "friend",
+                notes: "Coffee",
+                coordinate: Coordinate(latitude: 37.77, longitude: -122.42),
+                placeLabel: "Sightglass"
+            )
+        )
+        #expect(outcome == .confirmed(experienceID: "exp-structured"))
+
+        let bodyData = try #require(captured.read())
+        let json = try #require(try JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
+        #expect(json["content"] as? String == "Met Alex (friend) at Sightglass\n\nCoffee")
+        #expect(json["place_label"] as? String == "Sightglass")
+        #expect(json["lat"] as? Double == 37.77)
+        #expect(json["lng"] as? Double == -122.42)
+        #expect(json["labels"] as? [String] == ["person"])
+        let people = try #require(json["people"] as? [[String: Any]])
+        #expect(people.count == 1)
+        #expect(people.first?["name"] as? String == "Alex")
+        #expect(people.first?["relationship"] as? String == "friend")
+    }
+
+    @Test func plainCaptureNoteForwardsPeopleAndLabels() async throws {
+        CaptureRunnerStubURLProtocol.installTransportFailure(.notConnectedToInternet)
+        defer { CaptureRunnerStubURLProtocol.reset() }
+
+        let fixture = try Fixture()
+        let sam = try #require(Person(name: "Sam"))
+        let outcome = await runner(fixture).captureNote(
+            "Plain",
+            people: [sam],
+            labels: ["custom"]
+        )
+        #expect(outcome == .queued)
+
+        let record = try #require(
+            try ModelContext(fixture.container).fetch(FetchDescriptor<CaptureRecord>()).first
+        )
+        #expect(record.people == [sam])
+        #expect(record.labels == ["custom"])
+    }
+
     // MARK: - Photos
 
     @Test func aPhotoThatSendsIsConfirmed() async throws {
@@ -247,5 +316,20 @@ struct CaptureIntentRunnerTests {
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
         _ = CGImageDestinationFinalize(dest)
         return buffer as Data
+    }
+
+    private static func readBody(of request: URLRequest) -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let read = stream.read(&buffer, maxLength: buffer.count)
+            if read <= 0 { break }
+            data.append(buffer, count: read)
+        }
+        return data
     }
 }

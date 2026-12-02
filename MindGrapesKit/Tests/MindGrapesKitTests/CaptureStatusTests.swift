@@ -253,4 +253,11 @@ struct CaptureStatusTests {
         #expect(CaptureStatus.suggestionNotUsable.offersSignIn == false)
         #expect(CaptureStatus.suggestionNotUsable.draftBecameDurable == false)
     }
+
+    @Test("An empty clipboard is informational, not a failure or a save")
+    func clipboardEmptyIsNotAFailure() {
+        #expect(CaptureStatus.clipboardEmpty.isFailure == false)
+        #expect(CaptureStatus.clipboardEmpty.offersSignIn == false)
+        #expect(CaptureStatus.clipboardEmpty.draftBecameDurable == false)
+    }
 }

@@ -1,6 +1,7 @@
 // ABOUTME: A minimal settings sheet: shows the connected server and signs out.
 // ABOUTME: ponytail: Slice-7 subset (#18); recent-captures/queue status and change-server come later.
 
+import AppIntents
 import MindGrapesKit
 import OSLog
 import SwiftUI
@@ -71,6 +72,13 @@ struct SettingsView: View {
                         }
                 } footer: {
                     Text("Tags each capture with where you were, so you can ask about places later.")
+                }
+                Section {
+                    ShortcutsLink()
+                } header: {
+                    Text("Shortcuts")
+                } footer: {
+                    Text("Trigger quick captures from Spotlight, Siri, or the Shortcuts app.")
                 }
                 Section {
                     Button("Sign out", role: .destructive, action: signOut)

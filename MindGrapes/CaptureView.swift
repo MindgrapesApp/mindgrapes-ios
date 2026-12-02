@@ -8,6 +8,7 @@ import MindGrapesKit
 import OSLog
 import PhotosUI
 import SwiftUI
+import UIKit
 
 private let log = Logger(subsystem: "net.cotellese.mindgrapes", category: "capture")
 
@@ -52,6 +53,9 @@ struct CaptureView: View {
     @State private var pendingVisit: JournalingMoment?
     @State private var showCamera = false
     @State private var showSettings = false
+    @State private var activeForm: StructuredCaptureFormKind?
+    @State private var showPhotoPicker = false
+    @State private var router = CaptureRouter.shared
     /// How many pieces of work hold the interlock, not whether any does.
     ///
     /// A `Bool` was wrong: a foreground drain and a photo load overlap (the
@@ -151,10 +155,27 @@ struct CaptureView: View {
             )
             .ignoresSafeArea()
         }
+        .sheet(item: $activeForm) {
+            if status != .working { composing = true }
+        } content: { formKind in
+            if let runner {
+                StructuredCaptureSheet(kind: formKind, runner: runner) { result in
+                    status = result
+                }
+            }
+        }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .images)
         .task { await prepare() }
+        .onChange(of: router.pending) { _, _ in
+            handlePendingRouteIfReady()
+        }
         .onChange(of: scenePhase) { _, phase in
-            // Foregrounding drains anything that backed off while away.
-            if phase == .active, drainer != nil { Task { await drain() } }
+            // Route before draining so `.saveClipboard` claims `activeWork` ahead of a
+            // foreground drain that could otherwise overwrite its status.
+            if phase == .active {
+                handlePendingRouteIfReady()
+                if drainer != nil { Task { await drain() } }
+            }
         }
         .onChange(of: text) { _, new in
             // Emptying the field drops any staged visit: whatever is typed next is a
@@ -285,7 +306,11 @@ struct CaptureView: View {
             self.runner = composition.runner
             self.drainer = composition.drainer
             self.queue = composition.queue
-            composing = true
+            if router.pending != nil {
+                handlePendingRouteIfReady()
+            } else {
+                composing = true
+            }
             // Flush anything a prior session left queued: .onChange does not fire
             // for the initial .active, so this is the launch drain.
             await drain()
@@ -361,6 +386,78 @@ struct CaptureView: View {
             log.info("capturePhoto outcome: \(String(describing: outcome), privacy: .public)")
             status = CaptureStatus(outcome: outcome).resolving(locationJustDenied: locationJustDenied)
         }
+    }
+
+    // MARK: - Shortcut routing
+
+    private func handlePendingRouteIfReady() {
+        guard let request = router.pending, runner != nil else { return }
+        // iOS restricts pasteboard reads until the scene is foreground active.
+        if request.destination == .saveClipboard, scenePhase != .active { return }
+
+        router.consume(request)
+        composing = false
+
+        let hadOpenModal = activeForm != nil || showCamera || showSettings || showPhotoPicker
+        if hadOpenModal {
+            activeForm = nil
+            showCamera = false
+            showSettings = false
+            showPhotoPicker = false
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(50))
+                present(request.destination)
+            }
+        } else {
+            present(request.destination)
+        }
+    }
+
+    private func present(_ destination: CaptureDestination) {
+        if let formKind = destination.formKind {
+            activeForm = formKind
+            return
+        }
+        switch destination {
+        case .metPerson, .visitedPlace, .hadIdea, .gotRec:
+            break
+        case .snapThing:
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                showCamera = true
+            } else {
+                showPhotoPicker = true
+            }
+        case .saveClipboard:
+            saveClipboard()
+        }
+    }
+
+    private func saveClipboard() {
+        guard let runner else { return }
+        let pasteboard = UIPasteboard.general
+        if pasteboard.hasStrings || pasteboard.hasURLs {
+            let raw = pasteboard.string ?? pasteboard.url?.absoluteString ?? ""
+            if !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                activeWork += 1
+                status = .working
+                Task {
+                    defer {
+                        activeWork -= 1
+                        composing = true
+                    }
+                    let (fix, locationJustDenied) = await locationFix()
+                    let outcome = await runner.captureNote(StructuredCapture.clipboard(text: raw, location: fix))
+                    status = CaptureStatus(outcome: outcome).resolving(locationJustDenied: locationJustDenied)
+                }
+                return
+            }
+        }
+        if pasteboard.hasImages, let data = pasteboard.image?.jpegData(compressionQuality: 1.0) {
+            savePhoto(data)
+            return
+        }
+        status = .clipboardEmpty
+        composing = true
     }
 
     #if canImport(JournalingSuggestions)
