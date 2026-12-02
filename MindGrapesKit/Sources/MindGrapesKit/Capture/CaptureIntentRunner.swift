@@ -73,14 +73,33 @@ public struct CaptureIntentRunner: Sendable {
     public func captureNote(
         _ content: String,
         location: LocationFix? = nil,
+        people: [Person] = [],
+        labels: [String] = [],
         now: Date = Date()
     ) async -> CaptureOutcome {
         guard let draft = NoteDraft(
-            content: content, occurredAt: now,
-            coordinate: location?.coordinate, placeLabel: location?.placeLabel
+            content: content,
+            occurredAt: now,
+            coordinate: location?.coordinate,
+            placeLabel: location?.placeLabel,
+            people: people,
+            labels: labels
         ) else {
             return .rejected(reason: "empty")
         }
+        return await captureNote(draft, now: now)
+    }
+
+    /// Captures a pre-canned structured moment, rejecting empty required fields.
+    public func captureNote(_ capture: StructuredCapture, now: Date = Date()) async -> CaptureOutcome {
+        guard let draft = capture.noteDraft(now: now) else {
+            return .rejected(reason: "empty")
+        }
+        return await captureNote(draft, now: now)
+    }
+
+    /// Enqueues a validated note draft and attempts one bounded upload.
+    public func captureNote(_ draft: NoteDraft, now: Date = Date()) async -> CaptureOutcome {
         do {
             let enqueued = try await queue.enqueue(note: draft, now: now)
             return await settle(id: enqueued.id, now: now)

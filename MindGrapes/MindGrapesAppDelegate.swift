@@ -1,6 +1,7 @@
 // ABOUTME: App delegate that drains the outbox when connectivity returns (SPEC 8.2 success condition 4).
 // ABOUTME: Owns the app-lifetime NWPathMonitor; the background-session launch-event wiring lands with the HITL switchover.
 
+import AppIntents
 import MindGrapesKit
 import UIKit
 
@@ -36,6 +37,7 @@ final class MindGrapesAppDelegate: NSObject, UIApplicationDelegate {
         }
         trigger.start()
         pathTrigger = trigger
+        MindGrapesShortcuts.updateAppShortcutParameters()
         return true
     }
 

@@ -38,6 +38,7 @@ extension CaptureStatus {
         case .notSignedIn: "Sign in to start capturing."
         case .locationOff: "Location is off. Turn it on in Settings to tag captures."
         case .savedWithoutLocation: "Saved without location. Turn it on in Settings."
+        case .clipboardEmpty: "Clipboard is empty."
         }
     }
 
@@ -54,6 +55,7 @@ extension CaptureStatus {
         // field is clear" rather than an error.
         case .suggestionNeedsEmptyField: "text.badge.plus"
         case .suggestionNotUsable: "questionmark.circle"
+        case .clipboardEmpty: "doc.on.clipboard"
         case .queued, .pending: "arrow.triangle.2.circlepath"
         case .needsSignIn, .notSignedIn: "person.crop.circle.badge.exclamationmark"
         case .locationOff, .savedWithoutLocation: "location.slash"

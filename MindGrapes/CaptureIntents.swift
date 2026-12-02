@@ -110,6 +110,79 @@ struct OpenCaptureIntent: AppIntent {
     }
 }
 
+/// Opens the Met Person form so the user can log someone they met along with
+/// location and notes.
+struct MetPersonIntent: AppIntent {
+    static let title: LocalizedStringResource = "Met Person"
+    static let description = IntentDescription("Log someone you met with location and notes.")
+    static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        await CaptureRouter.shared.open(.metPerson)
+        return .result()
+    }
+}
+
+/// Opens the Visited Place form with GPS location attached.
+struct VisitedPlaceIntent: AppIntent {
+    static let title: LocalizedStringResource = "Visited Place"
+    static let description = IntentDescription("Log a place you visited with location and notes.")
+    static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        await CaptureRouter.shared.open(.visitedPlace)
+        return .result()
+    }
+}
+
+/// Opens a focused idea capture form with an optional topic.
+struct HadIdeaIntent: AppIntent {
+    static let title: LocalizedStringResource = "Had Idea"
+    static let description = IntentDescription("Capture an idea with an optional topic.")
+    static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        await CaptureRouter.shared.open(.hadIdea)
+        return .result()
+    }
+}
+
+/// Opens the Got Rec form to log a recommendation and who it came from.
+struct GotRecIntent: AppIntent {
+    static let title: LocalizedStringResource = "Got Rec"
+    static let description = IntentDescription("Save a recommendation and who it came from.")
+    static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        await CaptureRouter.shared.open(.gotRec)
+        return .result()
+    }
+}
+
+/// Opens the camera directly to capture a photo memory.
+struct SnapThingIntent: AppIntent {
+    static let title: LocalizedStringResource = "Snap Thing"
+    static let description = IntentDescription("Open the camera to capture a photo memory.")
+    static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        await CaptureRouter.shared.open(.snapThing)
+        return .result()
+    }
+}
+
+/// Brings the app forward briefly to read UIPasteboard and save its contents.
+struct SaveClipboardIntent: AppIntent {
+    static let title: LocalizedStringResource = "Save Clipboard"
+    static let description = IntentDescription("Save the current clipboard contents to MindGrapes.")
+    static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        await CaptureRouter.shared.open(.saveClipboard)
+        return .result()
+    }
+}
+
 private let notOnboardedDialog = IntentDialog("Sign in to MindGrapes first, then try again.")
 private let storageFailureDialog = IntentDialog("Something went wrong saving that. Please try again.")
 
@@ -171,6 +244,76 @@ struct MindGrapesShortcuts: AppShortcutsProvider {
             phrases: ["Open \(.applicationName)"],
             shortTitle: "Open MindGrapes",
             systemImageName: "plus.circle"
+        )
+        AppShortcut(
+            intent: MetPersonIntent(),
+            phrases: [
+                "Met a person in \(.applicationName)",
+                "Met person in \(.applicationName)",
+                "Met someone in \(.applicationName)",
+                "\(.applicationName) met person",
+                "Log a person in \(.applicationName)",
+            ],
+            shortTitle: "Met Person",
+            systemImageName: "person.badge.plus"
+        )
+        AppShortcut(
+            intent: VisitedPlaceIntent(),
+            phrases: [
+                "Visited a place in \(.applicationName)",
+                "Visited place in \(.applicationName)",
+                "Visited a location in \(.applicationName)",
+                "\(.applicationName) visited place",
+                "Log a visit in \(.applicationName)",
+            ],
+            shortTitle: "Visited Place",
+            systemImageName: "mappin.and.ellipse"
+        )
+        AppShortcut(
+            intent: HadIdeaIntent(),
+            phrases: [
+                "Had an idea in \(.applicationName)",
+                "Have an idea in \(.applicationName)",
+                "Had idea in \(.applicationName)",
+                "\(.applicationName) had idea",
+                "Log an idea in \(.applicationName)",
+            ],
+            shortTitle: "Had Idea",
+            systemImageName: "lightbulb"
+        )
+        AppShortcut(
+            intent: GotRecIntent(),
+            phrases: [
+                "Got a rec in \(.applicationName)",
+                "Got a recommendation in \(.applicationName)",
+                "Got rec in \(.applicationName)",
+                "\(.applicationName) got rec",
+                "Save a recommendation in \(.applicationName)",
+            ],
+            shortTitle: "Got Rec",
+            systemImageName: "star.bubble"
+        )
+        AppShortcut(
+            intent: SnapThingIntent(),
+            phrases: [
+                "Snap a thing in \(.applicationName)",
+                "Snap thing in \(.applicationName)",
+                "Snap a photo in \(.applicationName)",
+                "\(.applicationName) snap thing",
+                "Take a photo in \(.applicationName)",
+            ],
+            shortTitle: "Snap Thing",
+            systemImageName: "camera"
+        )
+        AppShortcut(
+            intent: SaveClipboardIntent(),
+            phrases: [
+                "Save clipboard in \(.applicationName)",
+                "Capture clipboard in \(.applicationName)",
+                "\(.applicationName) save clipboard",
+            ],
+            shortTitle: "Save Clipboard",
+            systemImageName: "doc.on.clipboard"
         )
     }
 }
